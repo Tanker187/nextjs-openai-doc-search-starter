@@ -61,7 +61,7 @@
     "@types/yargs": "^17.0.24",
     "autoprefixer": "^10.4.20",
     "dotenv": "^16.0.3",
-    "postcss": "^8.5.3",
+    "postcss": "^8.5.23",
     "prettier": "^2.8.7",
     "tailwindcss": "^3.4.19",
     "tsx": "^4.19.3"
@@ -69,7 +69,7 @@
   "pnpm": {
     "overrides": {
       "form-data": "^4.0.6",
-      "axios": "^0.33.0",
+      "axios": "^0.34.0",
       "brace-expansion": "^1.1.21",
       "js-yaml": "^4.3.2",
       "nanoid": "^3.3.18",
@@ -91,7 +91,8 @@
       "word-wrap": "^1.2.4",
       "diff": "^5.2.2",
       "es5-ext": "^0.10.63",
-      "postcss-selector-parser": "^6.1.5"
+      "postcss-selector-parser": "^6.1.5",
+      "postcss": "^8.5.23"
     }
   }
 }
