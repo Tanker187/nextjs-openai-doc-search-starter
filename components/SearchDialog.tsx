@@ -11,16 +11,44 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { useCompletion } from 'ai/react'
 import { X, Loader, User, Frown, CornerDownLeft, Search, Wand } from 'lucide-react'
 
 export function SearchDialog() {
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState<string>('')
 
-  const { complete, completion, isLoading, error } = useCompletion({
-    api: '/api/vector-search',
-  })
+  const [completion, setCompletion] = React.useState<string>('')
+  const [isLoading, setIsLoading] = React.useState(false)
+  const [error, setError] = React.useState<Error | null>(null)
+
+  const complete = React.useCallback(async (promptText: string) => {
+    setIsLoading(true)
+    setError(null)
+    setCompletion('')
+    try {
+      const res = await fetch('/api/vector-search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: promptText }),
+      })
+      if (!res.ok || !res.body) {
+        throw new Error(`Search request failed (${res.status})`)
+      }
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let text = ''
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        text += decoder.decode(value, { stream: true })
+        setCompletion(text)
+      }
+    } catch (err: any) {
+      setError(err instanceof Error ? err : new Error('Search failed'))
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {

@@ -9,7 +9,6 @@ import {
   CreateEmbeddingResponse,
   ChatCompletionRequestMessage,
 } from 'openai-edge'
-import { OpenAIStream, StreamingTextResponse } from 'ai'
 import { ApplicationError, UserError } from '@/lib/errors'
 
 // Server-only credentials. The secret key is never sent to the browser.
@@ -82,7 +81,7 @@ export default async function handler(req: NextRequest) {
     })
 
     if (!embeddingResponse.ok) {
-      throw new ApplicationError('Failed to create embedding for question', await embeddingResponse.text())
+      throw new ApplicationError('Failed to create embedding for question', { detail: await embeddingResponse.text() })
     }
 
     const {
@@ -154,10 +153,49 @@ export default async function handler(req: NextRequest) {
     })
 
     if (!response.ok) {
-      throw new ApplicationError('Failed to generate completion', await response.text())
+      throw new ApplicationError('Failed to generate completion', { detail: await response.text() })
     }
 
-    return new StreamingTextResponse(OpenAIStream(response))
+    const stream = new ReadableStream({
+      async start(controller) {
+        const reader = response.body?.getReader()
+        if (!reader) {
+          controller.close()
+          return
+        }
+        const decoder = new TextDecoder()
+        const encoder = new TextEncoder()
+        let buffer = ''
+        try {
+          while (true) {
+            const { value, done } = await reader.read()
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+            const lines = buffer.split('\n')
+            buffer = lines.pop() || ''
+            for (const line of lines) {
+              const trimmed = line.trim()
+              if (!trimmed.startsWith('data:')) continue
+              const data = trimmed.slice(5).trim()
+              if (data === '[DONE]') continue
+              try {
+                const json = JSON.parse(data)
+                const token = json?.choices?.[0]?.delta?.content
+                if (typeof token === 'string' && token.length > 0) {
+                  controller.enqueue(encoder.encode(token))
+                }
+              } catch {}
+            }
+          }
+        } finally {
+          controller.close()
+        }
+      },
+    })
+    return new Response(stream, {
+      status: 200,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    })
   } catch (err: unknown) {
     if (err instanceof UserError) {
       return new Response(
